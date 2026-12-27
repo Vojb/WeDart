@@ -2,7 +2,7 @@ import React, { useEffect, useRef } from "react";
 import { Box } from "@mui/material";
 import { alpha, type Theme } from "@mui/material/styles";
 import { GamePlayer } from "../../store/useX01Store";
-import type { SelectedCell } from "../x01-clean-view/x01-clean-view";
+import type { CellError, SelectedCell } from "../x01-clean-view/x01-clean-view";
 import { fastTap } from "../../utils/fastTap";
 
 interface X01CleanRoundsTableProps {
@@ -11,8 +11,8 @@ interface X01CleanRoundsTableProps {
   onSelectCell: (cell: SelectedCell) => void;
   /** Tap on a Remain cell; with typed input it sets that round's remaining. */
   onRemainTap: (cell: SelectedCell) => void;
-  /** Remain cell to flash red after an impossible remaining was entered. */
-  remainError?: SelectedCell | null;
+  /** Cell to flash red after impossible input (e.g. 179, or remain > 180 away). */
+  inputError?: CellError | null;
   inputValue: string;
   /** Whose turn it is; their header gets an accent bar. */
   currentPlayerIndex?: number;
@@ -34,7 +34,7 @@ const X01CleanRoundsTable: React.FC<X01CleanRoundsTableProps> = ({
   selectedCell,
   onSelectCell,
   onRemainTap,
-  remainError,
+  inputError,
   inputValue,
   currentPlayerIndex,
 }) => {
@@ -110,6 +110,20 @@ const X01CleanRoundsTable: React.FC<X01CleanRoundsTableProps> = ({
 
   const numberSx = { fontSize: FIT_NUMBER_FONT, fontWeight: 600 };
 
+  const hasError = (
+    playerIndex: number,
+    roundIndex: number,
+    field: CellError["field"]
+  ) =>
+    inputError?.playerIndex === playerIndex &&
+    inputError?.roundIndex === roundIndex &&
+    inputError?.field === field;
+
+  const errorSx = {
+    bgcolor: (t: Theme) => alpha(t.palette.error.main, 0.45),
+    boxShadow: (t: Theme) => `inset 0 0 0 3px ${t.palette.error.main}`,
+  };
+
   const renderScoreCell = (
     player: GamePlayer,
     playerIndex: 0 | 1,
@@ -139,6 +153,7 @@ const X01CleanRoundsTable: React.FC<X01CleanRoundsTableProps> = ({
                   `inset 0 0 0 3px ${playerColor(t, playerIndex)}`,
               }
             : {}),
+          ...(hasError(playerIndex, roundIndex, "score") ? errorSx : {}),
         }}
       >
         <Box component="span" sx={{ ...numberSx, fontWeight: 700 }}>
@@ -154,9 +169,7 @@ const X01CleanRoundsTable: React.FC<X01CleanRoundsTableProps> = ({
     roundIndex: number,
     colIndex: number
   ) => {
-    const isError =
-      remainError?.playerIndex === playerIndex &&
-      remainError?.roundIndex === roundIndex;
+    const isError = hasError(playerIndex, roundIndex, "remain");
     return (
       <Box
         role="button"
@@ -166,12 +179,7 @@ const X01CleanRoundsTable: React.FC<X01CleanRoundsTableProps> = ({
           ...cellSx(colIndex),
           cursor: "pointer",
           transition: "background-color 0.15s",
-          ...(isError
-            ? {
-                bgcolor: (t: Theme) => alpha(t.palette.error.main, 0.45),
-                boxShadow: (t: Theme) => `inset 0 0 0 3px ${t.palette.error.main}`,
-              }
-            : {}),
+          ...(isError ? errorSx : {}),
         }}
       >
         <Box component="span" sx={numberSx}>

@@ -20,8 +20,11 @@ import { GamePlayer, type LegStats } from "../../store/useX01Store";
 import X01CleanRoundsTable from "../x01-clean-rounds-table/x01-clean-rounds-table";
 import X01CleanKeypad from "../x01-clean-keypad/x01-clean-keypad";
 import { vibrateDevice } from "../../theme/ThemeProvider";
+import { isValidVisitScore, minCheckoutDarts } from "../../utils/x01Rules";
 
 export type SelectedCell = { roundIndex: number; playerIndex: number };
+/** A cell whose input was rejected, flashed red briefly. */
+export type CellError = SelectedCell & { field: "score" | "remain" };
 
 export type PlayerMatchStatsColumn = {
   name: string;
@@ -332,6 +335,8 @@ const X01CleanView: React.FC<X01CleanViewProps> = ({
   const [checkoutFinish, setCheckoutFinish] = useState<{
     score: number;
     lastDartMultiplier: number;
+    /** Fewest darts this checkout can take; fewer are not offered. */
+    minDarts: 1 | 2 | 3;
   } | null>(null);
 
   // When a new leg starts (both players have no scores), sync selected cell so submit works
@@ -364,18 +369,37 @@ const X01CleanView: React.FC<X01CleanViewProps> = ({
       .slice(0, roundIndex)
       .reduce((sum, s) => sum + s.score, 0);
 
-  const [remainError, setRemainError] = useState<SelectedCell | null>(null);
-  const remainErrorTimer = useRef<number | null>(null);
+  const [inputError, setInputError] = useState<CellError | null>(null);
+  const inputErrorTimer = useRef<number | null>(null);
   useEffect(
     () => () => {
-      if (remainErrorTimer.current) window.clearTimeout(remainErrorTimer.current);
+      if (inputErrorTimer.current) window.clearTimeout(inputErrorTimer.current);
     },
     [],
   );
 
-  /** Enter `score` for a cell: the live turn is scored, a past round is replaced. */
-  const commitScore = (cell: SelectedCell, score: number) => {
-    if (score < 0 || score > 180) return;
+  /** Buzz, flash the cell red and clear the input so it can be retyped. */
+  const rejectInput = (cell: SelectedCell, field: CellError["field"]) => {
+    vibrateDevice([40, 60, 40]);
+    setInputValue("");
+    setInputError({ ...cell, field });
+    if (inputErrorTimer.current) window.clearTimeout(inputErrorTimer.current);
+    inputErrorTimer.current = window.setTimeout(() => setInputError(null), 700);
+  };
+
+  /**
+   * Enter `score` for a cell: the live turn is scored, a past round is replaced.
+   * Only visits a board can produce are accepted (no 179, no 3-dart finish of 159).
+   */
+  const commitScore = (
+    cell: SelectedCell,
+    score: number,
+    field: CellError["field"] = "score",
+  ) => {
+    if (!isValidVisitScore(score)) {
+      rejectInput(cell, field);
+      return;
+    }
     if (
       cell.roundIndex === currentRound &&
       cell.playerIndex === currentPlayerIndex
@@ -392,8 +416,19 @@ const X01CleanView: React.FC<X01CleanViewProps> = ({
       }
 
       if (remaining === 0 && score > 0) {
+        const minDarts = minCheckoutDarts(score, isDoubleOut);
+        if (minDarts === null) {
+          rejectInput(cell, field);
+          return;
+        }
         setInputValue("");
-        setCheckoutFinish({ score, lastDartMultiplier });
+        if (minDarts === 3) {
+          // Only one possibility (e.g. 141): no need to ask.
+          onScore(score, 3, lastDartMultiplier);
+          advanceToNextPlayer();
+          return;
+        }
+        setCheckoutFinish({ score, lastDartMultiplier, minDarts });
         return;
       }
 
@@ -458,15 +493,10 @@ const X01CleanView: React.FC<X01CleanViewProps> = ({
     const remaining = parseInt(inputValue, 10);
     const score = remainBefore(cell.playerIndex, cell.roundIndex) - remaining;
     if (!(isLiveTurn || isScored) || score < 0 || score > 180) {
-      vibrateDevice([40, 60, 40]);
-      // Clear so the corrected number can be typed straight away.
-      setInputValue("");
-      setRemainError(cell);
-      if (remainErrorTimer.current) window.clearTimeout(remainErrorTimer.current);
-      remainErrorTimer.current = window.setTimeout(() => setRemainError(null), 700);
+      rejectInput(cell, "remain");
       return;
     }
-    commitScore(cell, score);
+    commitScore(cell, score, "remain");
   };
 
   const completeCheckoutWithDarts = (dartsUsed: 1 | 2 | 3) => {
@@ -503,7 +533,7 @@ const X01CleanView: React.FC<X01CleanViewProps> = ({
           selectedCell={selectedCell}
           onSelectCell={handleSelectCell}
           onRemainTap={handleRemainTap}
-          remainError={remainError}
+          inputError={inputError}
           inputValue={inputValue}
           currentPlayerIndex={currentPlayerIndex}
         />
@@ -583,6 +613,7 @@ const X01CleanView: React.FC<X01CleanViewProps> = ({
                 size="large"
                 sx={{ minWidth: 72, fontWeight: 700 }}
                 onClick={() => completeCheckoutWithDarts(n)}
+                disabled={n < (checkoutFinish?.minDarts ?? 1)}
               >
                 {n}
               </Button>

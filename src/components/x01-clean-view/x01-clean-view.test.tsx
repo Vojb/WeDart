@@ -158,3 +158,54 @@ describe("X01CleanView editing an old score", () => {
     expect(onScore).toHaveBeenCalledWith(60, 3, 1);
   });
 });
+
+const renderBoWith = (boScores: number[], left: number) => {
+  const onScore = vi.fn();
+  render(
+    <X01CleanView
+      players={[player(1, "Anna", boScores.map(() => 20)), player(2, "Bo", boScores.slice(0, -1))]}
+      currentPlayerIndex={1}
+      currentPlayerScore={left}
+      isDoubleOut
+      onScore={onScore}
+      onReplaceScore={vi.fn()}
+    />
+  );
+  return onScore;
+};
+
+describe("X01CleanView valid visits", () => {
+  it("rejects a visit three darts cannot make", () => {
+    const { onScore } = setup();
+    type("179");
+    pressEnter();
+    expect(onScore).not.toHaveBeenCalled();
+  });
+
+  it("records 141 out with 3 darts without asking", () => {
+    // Bo: 180 + 180 = 360 thrown, 141 left
+    const onScore = renderBoWith([180, 180, 0], 141);
+    type("141");
+    pressEnter();
+    expect(screen.queryByText("Finish — darts used?")).not.toBeInTheDocument();
+    expect(onScore).toHaveBeenCalledWith(141, 3, 2);
+  });
+
+  it("rejects a finish that cannot be checked out (159)", () => {
+    const onScore = renderBoWith([180, 162, 0], 159);
+    type("159");
+    pressEnter();
+    expect(onScore).not.toHaveBeenCalled();
+    expect(screen.queryByText("Finish — darts used?")).not.toBeInTheDocument();
+  });
+
+  it("only offers dart counts the finish allows", () => {
+    renderBoWith([180, 180, 41, 0], 100);
+    type("100");
+    pressEnter();
+    expect(screen.getByRole("button", { name: "1" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "2" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "3" })).toBeEnabled();
+  });
+});
+

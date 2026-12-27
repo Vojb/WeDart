@@ -306,9 +306,23 @@ const X01Game: React.FC = () => {
   };
 
   const handleNewGame = () => {
-    // Start a new game with the same players and settings
-    const playerIds = currentGame.players.map((player) => player.id);
-    startGame(currentGame.gameType, playerIds, currentGame.totalLegs);
+    // Rematch: same players in the same order, same legs and the same layout
+    // (a 2-player clean game stays clean).
+    const playerIds = currentGame.players
+      .slice()
+      .sort(
+        (a, b) =>
+          (currentGame.playerPositions[a.id] || 0) -
+          (currentGame.playerPositions[b.id] || 0)
+      )
+      .map((player) => player.id);
+    startGame(
+      currentGame.gameType,
+      playerIds,
+      currentGame.totalLegs,
+      0,
+      currentGame.viewMode ?? "standard"
+    );
     setDialogOpen(false);
   };
 
