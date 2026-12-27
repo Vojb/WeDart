@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from "react";
+import React, { useState, useMemo, useEffect, useRef } from "react";
 import {
   Box,
   Button,
@@ -19,6 +19,7 @@ import { alpha, type Theme } from "@mui/material/styles";
 import { GamePlayer, type LegStats } from "../../store/useX01Store";
 import X01CleanRoundsTable from "../x01-clean-rounds-table/x01-clean-rounds-table";
 import X01CleanKeypad from "../x01-clean-keypad/x01-clean-keypad";
+import { vibrateDevice } from "../../theme/ThemeProvider";
 
 export type SelectedCell = { roundIndex: number; playerIndex: number };
 
@@ -356,12 +357,28 @@ const X01CleanView: React.FC<X01CleanViewProps> = ({
     });
   };
 
-  const handleSubmit = () => {
-    const score = parseInt(inputValue, 10) || 0;
-    if (score > 180) return;
+  /** Remaining score for a player before the given round. */
+  const remainBefore = (playerIndex: number, roundIndex: number) =>
+    players[playerIndex].initialScore -
+    players[playerIndex].scores
+      .slice(0, roundIndex)
+      .reduce((sum, s) => sum + s.score, 0);
+
+  const [remainError, setRemainError] = useState<SelectedCell | null>(null);
+  const remainErrorTimer = useRef<number | null>(null);
+  useEffect(
+    () => () => {
+      if (remainErrorTimer.current) window.clearTimeout(remainErrorTimer.current);
+    },
+    [],
+  );
+
+  /** Enter `score` for a cell: the live turn is scored, a past round is replaced. */
+  const commitScore = (cell: SelectedCell, score: number) => {
+    if (score < 0 || score > 180) return;
     if (
-      selectedCell.roundIndex === currentRound &&
-      selectedCell.playerIndex === currentPlayerIndex
+      cell.roundIndex === currentRound &&
+      cell.playerIndex === currentPlayerIndex
     ) {
       const remaining = (currentPlayerScore ?? 0) - score;
       const lastDartMultiplier =
@@ -385,8 +402,39 @@ const X01CleanView: React.FC<X01CleanViewProps> = ({
       advanceToNextPlayer();
     } else {
       setInputValue("");
-      onReplaceScore(selectedCell.playerIndex, selectedCell.roundIndex, score);
+      onReplaceScore(cell.playerIndex, cell.roundIndex, score);
+      setSelectedCell(defaultSelected);
     }
+  };
+
+  const handleSubmit = () => {
+    commitScore(selectedCell, parseInt(inputValue, 10) || 0);
+  };
+
+  /**
+   * Typed a number, then tapped a Remain cell: the number is what is left after
+   * that round, so the round's score is (remaining before − typed), 0–180.
+   * Without typed input the tap just selects that round.
+   */
+  const handleRemainTap = (cell: SelectedCell) => {
+    if (inputValue === "") {
+      setSelectedCell(cell);
+      return;
+    }
+    // Only rounds that exist can be set: the live turn or an already-scored round.
+    const isLiveTurn =
+      cell.roundIndex === currentRound && cell.playerIndex === currentPlayerIndex;
+    const isScored = cell.roundIndex < players[cell.playerIndex].scores.length;
+    const remaining = parseInt(inputValue, 10);
+    const score = remainBefore(cell.playerIndex, cell.roundIndex) - remaining;
+    if (!(isLiveTurn || isScored) || score < 0 || score > 180) {
+      vibrateDevice([40, 60, 40]);
+      setRemainError(cell);
+      if (remainErrorTimer.current) window.clearTimeout(remainErrorTimer.current);
+      remainErrorTimer.current = window.setTimeout(() => setRemainError(null), 700);
+      return;
+    }
+    commitScore(cell, score);
   };
 
   const completeCheckoutWithDarts = (dartsUsed: 1 | 2 | 3) => {
@@ -416,7 +464,10 @@ const X01CleanView: React.FC<X01CleanViewProps> = ({
           players={players}
           selectedCell={selectedCell}
           onSelectCell={setSelectedCell}
+          onRemainTap={handleRemainTap}
+          remainError={remainError}
           inputValue={inputValue}
+          currentPlayerIndex={currentPlayerIndex}
         />
       </Box>
       <Box

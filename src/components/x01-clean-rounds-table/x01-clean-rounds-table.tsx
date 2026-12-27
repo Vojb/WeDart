@@ -1,281 +1,328 @@
-import React from "react";
-import {
-  Box,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
-  TableRow,
-} from "@mui/material";
+import React, { useEffect, useRef } from "react";
+import { Box } from "@mui/material";
 import { alpha, type Theme } from "@mui/material/styles";
 import { GamePlayer } from "../../store/useX01Store";
 import type { SelectedCell } from "../x01-clean-view/x01-clean-view";
+import { fastTap } from "../../utils/fastTap";
 
 interface X01CleanRoundsTableProps {
   players: [GamePlayer, GamePlayer];
   selectedCell: SelectedCell;
   onSelectCell: (cell: SelectedCell) => void;
+  /** Tap on a Remain cell; with typed input it sets that round's remaining. */
+  onRemainTap: (cell: SelectedCell) => void;
+  /** Remain cell to flash red after an impossible remaining was entered. */
+  remainError?: SelectedCell | null;
   inputValue: string;
+  /** Whose turn it is; their header gets an accent bar. */
+  currentPlayerIndex?: number;
 }
+
+/** Round #, P1 scored, P1 to go, darts, P2 scored, P2 to go. */
+const GRID_COLUMNS = "0.55fr 1fr 1fr 0.75fr 1fr 1fr";
+/** Each visible round row is at least this tall before a 4th row fits. */
+const MIN_ROW_PX_FOR_FOUR = 56;
+
+/**
+ * Numbers fill their cell: capped by cell height, and by width so three
+ * digits ("180", "501") never overflow. Needs `container-type: size` on the cell.
+ */
+const FIT_NUMBER_FONT = "min(58cqh, calc((100cqw - 6px) / 1.85))";
 
 const X01CleanRoundsTable: React.FC<X01CleanRoundsTableProps> = ({
   players,
   selectedCell,
   onSelectCell,
+  onRemainTap,
+  remainError,
   inputValue,
+  currentPlayerIndex,
 }) => {
   const [p1, p2] = players;
   const initialScore = p1.initialScore;
-  // Add a new row only after both players have scored in the current round
-  const completedRounds = Math.min(p1.scores.length, p2.scores.length);
-  const extraRowCount = completedRounds;
+  // A new row appears only after both players have scored in the current round
+  const rowCount = Math.min(p1.scores.length, p2.scores.length) + 1;
+  const scrollRef = useRef<HTMLDivElement>(null);
 
-  const toGo = (scores: { score: number }[], afterRound: number) => {
-    const sum = scores
-      .slice(0, afterRound)
-      .reduce((acc, s) => acc + s.score, 0);
-    return initialScore - sum;
-  };
+  const toGo = (scores: { score: number }[], afterRound: number) =>
+    initialScore -
+    scores.slice(0, afterRound).reduce((acc, s) => acc + s.score, 0);
 
-  /** Total darts thrown in the leg through this round (both players, 0-based round index). */
-  const cumulativeLegDartsThroughRound = (roundIndex: number) => {
+  /** Total darts thrown in the leg through this round (both players). */
+  const dartsThroughRound = (roundIndex: number) => {
     let n = 0;
     for (let r = 0; r <= roundIndex; r++) {
       n += p1.scores[r]?.darts ?? 0;
       n += p2.scores[r]?.darts ?? 0;
     }
-    return n;
-  };
-
-  const dartsColumnDisplay = (roundIndex: number) => {
-    const n = cumulativeLegDartsThroughRound(roundIndex);
     return n > 0 ? n : "–";
   };
 
-  const isSelectedP1 = (rowIndex: number) =>
-    selectedCell.playerIndex === 0 && selectedCell.roundIndex === rowIndex;
-  const isSelectedP2 = (rowIndex: number) =>
-    selectedCell.playerIndex === 1 && selectedCell.roundIndex === rowIndex;
+  // Keep the round being entered (or edited) on screen as rows are added.
+  useEffect(() => {
+    const row = scrollRef.current?.querySelector<HTMLElement>(
+      `[data-round="${selectedCell.roundIndex}"]`
+    );
+    row?.scrollIntoView?.({ block: "nearest" });
+  }, [selectedCell.roundIndex, rowCount]);
 
-  /** Odd column indices get a light secondary tint for column readability */
-  const alternatingColumnBg = (colIndex: number) => ({
-    bgcolor: (theme: Theme) =>
-      colIndex % 2 === 1
-        ? alpha(
-            theme.palette.secondary.main,
-            theme.palette.mode === "light" ? 0.1 : 0.15,
-          )
-        : theme.palette.background.paper,
+  /** Player 1 is gold (primary), player 2 green (secondary). */
+  const playerColor = (theme: Theme, playerIndex: number) =>
+    playerIndex === 0 ? theme.palette.primary.main : theme.palette.secondary.main;
+
+  /** Column 1–2 belong to player 1, 4–5 to player 2; 0 and 3 are neutral. */
+  const columnPlayer = (colIndex: number) =>
+    colIndex === 1 || colIndex === 2 ? 0 : colIndex === 4 || colIndex === 5 ? 1 : null;
+
+  const columnBg = (colIndex: number) => (theme: Theme) => {
+    const owner = columnPlayer(colIndex);
+    if (owner === null) return theme.palette.background.paper;
+    const light = theme.palette.mode === "light";
+    // Each player's block is tinted in their colour; "Scored" a little stronger.
+    const isScored = colIndex === 1 || colIndex === 4;
+    const strength = isScored ? (light ? 0.16 : 0.2) : light ? 0.08 : 0.1;
+    return alpha(playerColor(theme, owner), strength);
+  };
+
+  /** Heavy rule either side of the Darts column splits the two players. */
+  const dividerRule = (t: Theme) =>
+    `3px solid ${alpha(t.palette.text.primary, 0.35)}`;
+  const noRule = () => "none";
+  const dividerSx = (colIndex: number) => ({
+    borderLeft: colIndex === 3 ? dividerRule : noRule,
+    borderRight: colIndex === 3 ? dividerRule : noRule,
   });
 
-  const headerCellSx = (colIndex: number) => ({
-    fontWeight: 600,
-    ...alternatingColumnBg(colIndex),
+  const cellSx = (colIndex: number) => ({
+    containerType: "size",
+    minWidth: 0,
+    minHeight: 0,
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    bgcolor: columnBg(colIndex),
     borderBottom: 1,
-    borderColor: "divider",
+    borderBottomColor: "divider",
+    ...dividerSx(colIndex),
+    fontVariantNumeric: "tabular-nums",
+    lineHeight: 1,
   });
+
+  const numberSx = { fontSize: FIT_NUMBER_FONT, fontWeight: 600 };
+
+  const renderScoreCell = (
+    player: GamePlayer,
+    playerIndex: 0 | 1,
+    roundIndex: number,
+    colIndex: number
+  ) => {
+    const isSelected =
+      selectedCell.playerIndex === playerIndex &&
+      selectedCell.roundIndex === roundIndex;
+    const value =
+      isSelected && inputValue !== ""
+        ? inputValue
+        : (player.scores[roundIndex]?.score ?? "–");
+    return (
+      <Box
+        role="button"
+        aria-label={`${player.name} round ${roundIndex + 1} score`}
+        aria-pressed={isSelected}
+        {...fastTap(() => onSelectCell({ roundIndex, playerIndex }))}
+        sx={{
+          ...cellSx(colIndex),
+          cursor: "pointer",
+          ...(isSelected
+            ? {
+                bgcolor: "action.selected",
+                boxShadow: (t: Theme) =>
+                  `inset 0 0 0 3px ${playerColor(t, playerIndex)}`,
+              }
+            : {}),
+        }}
+      >
+        <Box component="span" sx={{ ...numberSx, fontWeight: 700 }}>
+          {value}
+        </Box>
+      </Box>
+    );
+  };
+
+  const renderRemainCell = (
+    player: GamePlayer,
+    playerIndex: 0 | 1,
+    roundIndex: number,
+    colIndex: number
+  ) => {
+    const isError =
+      remainError?.playerIndex === playerIndex &&
+      remainError?.roundIndex === roundIndex;
+    return (
+      <Box
+        role="button"
+        aria-label={`${player.name} round ${roundIndex + 1} remaining`}
+        {...fastTap(() => onRemainTap({ roundIndex, playerIndex }))}
+        sx={{
+          ...cellSx(colIndex),
+          cursor: "pointer",
+          transition: "background-color 0.15s",
+          ...(isError
+            ? {
+                bgcolor: (t: Theme) => alpha(t.palette.error.main, 0.45),
+                boxShadow: (t: Theme) => `inset 0 0 0 3px ${t.palette.error.main}`,
+              }
+            : {}),
+        }}
+      >
+        <Box component="span" sx={numberSx}>
+          {toGo(player.scores, roundIndex + 1)}
+        </Box>
+      </Box>
+    );
+  };
+
+  const headerLabelSx = {
+    fontSize: { xs: "0.65rem", sm: "0.75rem" },
+    color: "text.secondary",
+    textTransform: "uppercase",
+    letterSpacing: 0.5,
+    lineHeight: 1.2,
+  } as const;
+
+  const headerNameSx = {
+    fontWeight: 700,
+    fontSize: { xs: "0.85rem", sm: "1rem" },
+    lineHeight: 1.2,
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+    whiteSpace: "nowrap",
+    maxWidth: "100%",
+    px: 0.5,
+  } as const;
+
+  const renderHeaderName = (
+    name: string,
+    playerIndex: 0 | 1,
+    gridColumn: string
+  ) => {
+    const isActive = currentPlayerIndex === playerIndex;
+    return (
+      <Box
+        sx={{
+          gridRow: 1,
+          gridColumn,
+          textAlign: "center",
+          pt: 0.5,
+          pb: 0.25,
+          bgcolor: (t: Theme) =>
+            alpha(playerColor(t, playerIndex), isActive ? 0.32 : 0.18),
+          color: (t: Theme) => playerColor(t, playerIndex),
+          boxShadow: (t: Theme) =>
+            isActive ? `inset 0 -3px 0 ${playerColor(t, playerIndex)}` : "none",
+          transition: "background-color 0.2s, box-shadow 0.2s",
+          ...headerNameSx,
+        }}
+      >
+        {name}
+      </Box>
+    );
+  };
 
   return (
-    <Box sx={{ flex: 1, minHeight: 0, overflow: "auto" }}>
-      <TableContainer sx={{ overflow: "auto", maxHeight: "100%" }}>
-        <Table size="small" stickyHeader>
-          <TableHead>
-            <TableRow>
-              <TableCell
-                align="center"
-                component="th"
-                scope="col"
-                sx={{ width: 40, ...headerCellSx(0) }}
-              >
-                {" "}
-              </TableCell>
-              <TableCell
-                align="center"
-                component="th"
-                scope="col"
-                sx={{ ...headerCellSx(1) }}
-              >
-                Scored
-              </TableCell>
-              <TableCell
-                align="center"
-                component="th"
-                scope="col"
-                sx={{ ...headerCellSx(2) }}
-              >
-                To Go
-              </TableCell>
-              <TableCell
-                align="center"
-                component="th"
-                scope="col"
-                sx={{ width: 56, ...headerCellSx(3) }}
-              >
-                Darts
-              </TableCell>
-              <TableCell
-                align="center"
-                component="th"
-                scope="col"
-                sx={{ ...headerCellSx(4) }}
-              >
-                Scored
-              </TableCell>
-              <TableCell
-                align="center"
-                component="th"
-                scope="col"
-                sx={{ ...headerCellSx(5) }}
-              >
-                To Go
-              </TableCell>
-            </TableRow>
-            <TableRow>
-              <TableCell
-                align="center"
-                component="th"
-                scope="col"
-                sx={{ width: 40, fontSize: "0.75rem", ...headerCellSx(0) }}
-              >
-                {" "}
-              </TableCell>
-              <TableCell
-                align="center"
-                component="th"
-                scope="col"
-                sx={{ fontSize: "0.75rem", ...headerCellSx(1) }}
-              >
-                {p1.name}
-              </TableCell>
-              <TableCell
-                align="center"
-                component="th"
-                scope="col"
-                sx={{ fontSize: "0.75rem", ...headerCellSx(2) }}
-              >
-                {" "}
-              </TableCell>
-              <TableCell
-                align="center"
-                component="th"
-                scope="col"
-                sx={{ width: 56, fontSize: "0.75rem", ...headerCellSx(3) }}
-              >
-                {" "}
-              </TableCell>
-              <TableCell
-                align="center"
-                component="th"
-                scope="col"
-                sx={{ fontSize: "0.75rem", ...headerCellSx(4) }}
-              >
-                {p2.name}
-              </TableCell>
-              <TableCell
-                align="center"
-                component="th"
-                scope="col"
-                sx={{ fontSize: "0.75rem", ...headerCellSx(5) }}
-              >
-                {" "}
-              </TableCell>
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            <TableRow>
-              <TableCell align="center" sx={alternatingColumnBg(0)}>
-                {1}
-              </TableCell>
-              <TableCell
-                align="center"
-                onClick={() => onSelectCell({ roundIndex: 0, playerIndex: 0 })}
-                sx={{
-                  ...alternatingColumnBg(1),
-                  cursor: "pointer",
-                  ...(isSelectedP1(0) ? { bgcolor: "action.selected" } : {}),
-                }}
-              >
-                {isSelectedP1(0) && inputValue !== ""
-                  ? inputValue
-                  : (p1.scores[0]?.score ?? "–")}
-              </TableCell>
-              <TableCell align="center" sx={alternatingColumnBg(2)}>
-                {toGo(p1.scores, 1)}
-              </TableCell>
-              <TableCell align="center" sx={alternatingColumnBg(3)}>
-                {dartsColumnDisplay(0)}
-              </TableCell>
-              <TableCell
-                align="center"
-                onClick={() => onSelectCell({ roundIndex: 0, playerIndex: 1 })}
-                sx={{
-                  ...alternatingColumnBg(4),
-                  cursor: "pointer",
-                  ...(isSelectedP2(0) ? { bgcolor: "action.selected" } : {}),
-                }}
-              >
-                {isSelectedP2(0) && inputValue !== ""
-                  ? inputValue
-                  : (p2.scores[0]?.score ?? "–")}
-              </TableCell>
-              <TableCell align="center" sx={alternatingColumnBg(5)}>
-                {toGo(p2.scores, 1)}
-              </TableCell>
-            </TableRow>
-            {Array.from({ length: extraRowCount }, (_, i) => (
-              <TableRow key={i}>
-                <TableCell align="center" sx={alternatingColumnBg(0)}>
-                  {i + 2}
-                </TableCell>
-                <TableCell
-                  align="center"
-                  onClick={() =>
-                    onSelectCell({ roundIndex: i + 1, playerIndex: 0 })
-                  }
-                  sx={{
-                    ...alternatingColumnBg(1),
-                    cursor: "pointer",
-                    ...(isSelectedP1(i + 1)
-                      ? { bgcolor: "action.selected" }
-                      : {}),
-                  }}
-                >
-                  {isSelectedP1(i + 1) && inputValue !== ""
-                    ? inputValue
-                    : (p1.scores[i + 1]?.score ?? "–")}
-                </TableCell>
-                <TableCell align="center" sx={alternatingColumnBg(2)}>
-                  {toGo(p1.scores, i + 2)}
-                </TableCell>
-                <TableCell align="center" sx={alternatingColumnBg(3)}>
-                  {dartsColumnDisplay(i + 1)}
-                </TableCell>
-                <TableCell
-                  align="center"
-                  onClick={() =>
-                    onSelectCell({ roundIndex: i + 1, playerIndex: 1 })
-                  }
-                  sx={{
-                    ...alternatingColumnBg(4),
-                    cursor: "pointer",
-                    ...(isSelectedP2(i + 1)
-                      ? { bgcolor: "action.selected" }
-                      : {}),
-                  }}
-                >
-                  {isSelectedP2(i + 1) && inputValue !== ""
-                    ? inputValue
-                    : (p2.scores[i + 1]?.score ?? "–")}
-                </TableCell>
-                <TableCell align="center" sx={alternatingColumnBg(5)}>
-                  {toGo(p2.scores, i + 2)}
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </TableContainer>
+    <Box sx={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column" }}>
+      {/* Compact header: player names over their Scored / To go columns */}
+      <Box
+        sx={{
+          display: "grid",
+          gridTemplateColumns: GRID_COLUMNS,
+          gridTemplateRows: "auto auto",
+          borderBottom: 1,
+          borderColor: "divider",
+          flexShrink: 0,
+        }}
+      >
+        <Box sx={{ gridRow: "1 / 3", gridColumn: 1, bgcolor: columnBg(0) }} />
+{renderHeaderName(p1.name, 0, "2 / 4")}
+        <Box
+          sx={{
+            gridRow: "1 / 3",
+            gridColumn: 4,
+            display: "flex",
+            alignItems: "flex-end",
+            justifyContent: "center",
+            pb: 0.5,
+            bgcolor: columnBg(3),
+            ...dividerSx(3),
+            ...headerLabelSx,
+          }}
+        >
+          Darts
+        </Box>
+{renderHeaderName(p2.name, 1, "5 / 7")}
+        {[
+          { col: 2, label: "Scored" },
+          { col: 3, label: "Remain" },
+          { col: 5, label: "Scored" },
+          { col: 6, label: "Remain" },
+        ].map(({ col, label }) => (
+          <Box
+            key={col}
+            sx={{
+              gridRow: 2,
+              gridColumn: col,
+              textAlign: "center",
+              pb: 0.5,
+              bgcolor: columnBg(col - 1),
+              ...headerLabelSx,
+            }}
+          >
+            {label}
+          </Box>
+        ))}
+      </Box>
+
+      {/* Rounds: exactly 3 rows fill the space, or 4 when each can be ≥ 56px */}
+      <Box
+        ref={scrollRef}
+        data-testid="x01-clean-rounds"
+        sx={{
+          flex: 1,
+          minHeight: 0,
+          overflowY: "auto",
+          overscrollBehavior: "contain",
+          containerType: "size",
+        }}
+      >
+        <Box
+          sx={{
+            display: "grid",
+            gridTemplateColumns: GRID_COLUMNS,
+            gridAutoRows: "calc(100cqh / 3)",
+            [`@container (min-height: ${MIN_ROW_PX_FOR_FOUR * 4}px)`]: {
+              gridAutoRows: "calc(100cqh / 4)",
+            },
+          }}
+        >
+          {Array.from({ length: rowCount }, (_, roundIndex) => (
+            <React.Fragment key={roundIndex}>
+              <Box data-round={roundIndex} sx={{ ...cellSx(0), color: "text.secondary" }}>
+                <Box component="span" sx={{ fontSize: "min(38cqh, 50cqw)", fontWeight: 500 }}>
+                  {roundIndex + 1}
+                </Box>
+              </Box>
+              {renderScoreCell(p1, 0, roundIndex, 1)}
+              {renderRemainCell(p1, 0, roundIndex, 2)}
+              <Box sx={{ ...cellSx(3), color: "text.secondary" }}>
+                <Box component="span" sx={{ ...numberSx, fontSize: "min(42cqh, calc((100cqw - 6px) / 1.85))", fontWeight: 500 }}>
+                  {dartsThroughRound(roundIndex)}
+                </Box>
+              </Box>
+              {renderScoreCell(p2, 1, roundIndex, 4)}
+              {renderRemainCell(p2, 1, roundIndex, 5)}
+            </React.Fragment>
+          ))}
+        </Box>
+      </Box>
     </Box>
   );
 };

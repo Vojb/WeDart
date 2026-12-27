@@ -72,7 +72,7 @@ const X01CleanKeypad: React.FC<X01CleanKeypadProps> = ({
             borderColor: currentPlayerIndex === 0 ? "primary.main" : "divider",
           }}
         >
-          <Typography variant="h3" color="text.secondary">
+          <Typography variant="h3" color="primary.main">
             {playerNames[0].toUpperCase()}
           </Typography>
           <Typography variant="h1" component="div" fontWeight={700}>
@@ -91,10 +91,10 @@ const X01CleanKeypad: React.FC<X01CleanKeypadProps> = ({
             py: 1,
             px: 1,
             borderWidth: currentPlayerIndex === 1 ? 3 : 1,
-            borderColor: currentPlayerIndex === 1 ? "primary.main" : "divider",
+            borderColor: currentPlayerIndex === 1 ? "secondary.main" : "divider",
           }}
         >
-          <Typography variant="h3" color="text.secondary">
+          <Typography variant="h3" color="secondary.main">
             {playerNames[1].toUpperCase()}
           </Typography>
           <Typography variant="h1" component="div" fontWeight={700}>
