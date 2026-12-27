@@ -534,7 +534,9 @@ const X01CleanView: React.FC<X01CleanViewProps> = ({
                 Editing {players[selectedCell.playerIndex].name} · round{" "}
                 {selectedCell.roundIndex + 1}
               </Box>
-              {" "}— type the new score, ✓ to save
+              <Box component="span" sx={{ color: "text.secondary" }}>
+                {" "}· ✓ to save
+              </Box>
             </Typography>
             <Button size="small" onClick={cancelEdit}>
               Cancel
