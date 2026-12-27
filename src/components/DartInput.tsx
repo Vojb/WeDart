@@ -16,7 +16,6 @@ import { CircularProgress } from "@mui/material";
 import React from "react";
 import VibrationButton from "./VibrationButton";
 import { Close, GpsFixed, DeleteOutline, Send, Cancel } from "@mui/icons-material";
-import { isMobile } from "react-device-detect";
 
 interface DartInputProps {
   onScore: (
@@ -330,9 +329,7 @@ const DartIndicators = ({
 };
 
 const DartInput: React.FC<DartInputProps> = ({ onScore, gameContext }) => {
-  console.log("DartInput component rendering");
-
-  const { currentGame: x01Game, lastDartNotations } = useX01Store();
+  const x01Game = useX01Store((state) => state.currentGame);
 
   // Use provided gameContext or fall back to X01 store
   const currentGame = gameContext || x01Game;
@@ -353,12 +350,17 @@ const DartInput: React.FC<DartInputProps> = ({ onScore, gameContext }) => {
     return currentGame.players[currentGame.currentPlayerIndex];
   };
 
-  console.log("Current game from store:", currentGame);
-  console.log("Is mobile device:", isMobile);
 
   const [showMultiplier, setShowMultiplier] = useState(false);
   const [selectedNumber, setSelectedNumber] = useState<number | null>(null);
-  const [currentDarts, setCurrentDarts] = useState<DartScore[]>([]);
+  const [currentDarts, setCurrentDartsState] = useState<DartScore[]>([]);
+  // Mirror of currentDarts that is current even between renders, so taps that
+  // arrive back-to-back never append to a stale list and drop a dart.
+  const currentDartsRef = useRef<DartScore[]>([]);
+  const setCurrentDarts = (darts: DartScore[]) => {
+    currentDartsRef.current = darts;
+    setCurrentDartsState(darts);
+  };
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
   const pressTimer = useRef<number | null>(null);
   const [isHolding, setIsHolding] = useState(false);
@@ -376,9 +378,7 @@ const DartInput: React.FC<DartInputProps> = ({ onScore, gameContext }) => {
   const countdownIntervalRef = useRef<number | null>(null);
 
   useEffect(() => {
-    console.log("DartInput mounted or updated");
     return () => {
-      console.log("DartInput unmounting");
       if (pressTimer.current) {
         window.clearTimeout(pressTimer.current);
       }
@@ -405,7 +405,7 @@ const DartInput: React.FC<DartInputProps> = ({ onScore, gameContext }) => {
     event: React.MouseEvent | React.TouchEvent
   ) => {
     event.preventDefault();
-    if (currentDarts.length >= 3) return;
+    if (currentDartsRef.current.length >= 3) return;
 
     // Use the selected multiplier directly
     recordDart(number, selectedMultiplier, true);
@@ -427,12 +427,12 @@ const DartInput: React.FC<DartInputProps> = ({ onScore, gameContext }) => {
     multiplier: Multiplier,
     fromMultiplierSelection = false
   ) => {
-    console.log(
-      `Recording dart: ${baseNumber} × ${multiplier} (fromMultiplierSelection: ${fromMultiplierSelection})`
-    );
+    void fromMultiplierSelection;
+    const previousDarts = currentDartsRef.current;
+    if (previousDarts.length >= 3) return;
     const dartValue = baseNumber * multiplier;
     const updatedDarts = [
-      ...currentDarts,
+      ...previousDarts,
       { baseNumber, multiplier, value: dartValue },
     ];
     setCurrentDarts(updatedDarts);
@@ -451,24 +451,16 @@ const DartInput: React.FC<DartInputProps> = ({ onScore, gameContext }) => {
     setLastDartNotation(notation);
 
     // Update from useStore to useX01Store
-    useX01Store.setState({
-      lastDartNotations: [...lastDartNotations, notation],
-    });
-
-    console.log(`Added notation: ${notation}`);
+    useX01Store.setState((state) => ({
+      lastDartNotations: [...state.lastDartNotations, notation],
+    }));
 
     // Modified auto-submit logic:
     // 1. When this is the third dart (always auto-submit with 3 darts)
     // 2. When a multiplier was explicitly selected BUT only if it's the third dart
     const shouldAutoSubmit = updatedDarts.length === 3;
 
-    console.log(
-      `Should auto-submit? ${shouldAutoSubmit} - Darts: ${updatedDarts.length}, Multiplier: ${multiplier}, Base: ${baseNumber}`
-    );
-
     if (shouldAutoSubmit) {
-      console.log(`Auto-submit triggered: Third dart entered`);
-
       // Clear any existing timer first
       if (autoSubmitTimer.current) {
         window.clearTimeout(autoSubmitTimer.current);
@@ -554,14 +546,13 @@ const DartInput: React.FC<DartInputProps> = ({ onScore, gameContext }) => {
         clearInterval(countdownInterval);
       };
 
-      // Set the auto-submit timer
-      setTimeout(() => {
-        autoSubmitTimer.current = window.setTimeout(autoSubmitCallback, 2000);
-      }, 50); // Small delay to ensure state is updated
+      // Store the timer immediately so Cancel works from the very first moment.
+      autoSubmitTimer.current = window.setTimeout(autoSubmitCallback, 2000);
     }
   };
 
   const handleSubmitDarts = async () => {
+    const currentDarts = currentDartsRef.current;
     try {
       // Clear any active auto-submit timer and interval
       if (autoSubmitTimer.current) {
@@ -724,8 +715,6 @@ const DartInput: React.FC<DartInputProps> = ({ onScore, gameContext }) => {
       </Box>
     );
   }
-
-  console.log("DartInput rendering complete UI");
 
   return (
     <Box
@@ -921,10 +910,6 @@ const DartInput: React.FC<DartInputProps> = ({ onScore, gameContext }) => {
                 minWidth: 0, // Allow button to shrink below default min-width
               }}
               vibrationPattern={[20, 50, 20]}
-              // Only use mouse events on non-mobile devices
-              onMouseDown={!isMobile ? undefined : undefined}
-              onMouseUp={!isMobile ? undefined : undefined}
-              onMouseLeave={!isMobile ? undefined : undefined}
             >
               Miss
             </VibrationButton>
@@ -946,10 +931,6 @@ const DartInput: React.FC<DartInputProps> = ({ onScore, gameContext }) => {
                 minWidth: 0, // Allow button to shrink below default min-width
               }}
               vibrationPattern={80}
-              // Only use mouse events on non-mobile devices
-              onMouseDown={!isMobile ? undefined : undefined}
-              onMouseUp={!isMobile ? undefined : undefined}
-              onMouseLeave={!isMobile ? undefined : undefined}
             >
               S-Bull
             </VibrationButton>
@@ -971,10 +952,6 @@ const DartInput: React.FC<DartInputProps> = ({ onScore, gameContext }) => {
                 minWidth: 0, // Allow button to shrink below default min-width
               }}
               vibrationPattern={120}
-              // Only use mouse events on non-mobile devices
-              onMouseDown={!isMobile ? undefined : undefined}
-              onMouseUp={!isMobile ? undefined : undefined}
-              onMouseLeave={!isMobile ? undefined : undefined}
             >
               D-Bull
             </VibrationButton>
@@ -1036,10 +1013,6 @@ const DartInput: React.FC<DartInputProps> = ({ onScore, gameContext }) => {
             color="secondary"
             onClick={() => handleMultiplierSelect(2)}
             sx={{ minWidth: "80px" }}
-            // Only use mouse events on non-mobile devices
-            onMouseDown={!isMobile ? undefined : undefined}
-            onMouseUp={!isMobile ? undefined : undefined}
-            onMouseLeave={!isMobile ? undefined : undefined}
           >
             Double
           </Button>
@@ -1049,10 +1022,6 @@ const DartInput: React.FC<DartInputProps> = ({ onScore, gameContext }) => {
             color="secondary"
             onClick={() => handleMultiplierSelect(3)}
             sx={{ minWidth: "80px" }}
-            // Only use mouse events on non-mobile devices
-            onMouseDown={!isMobile ? undefined : undefined}
-            onMouseUp={!isMobile ? undefined : undefined}
-            onMouseLeave={!isMobile ? undefined : undefined}
           >
             Triple
           </Button>
@@ -1145,11 +1114,12 @@ function FrequentDartButtons({
 
               return (
                 <Grid item xs={1} key={index} sx={{ flex: 1, height: "100%" }}>
-                  <Button
+                  <VibrationButton
                     fullWidth
                     size="small"
                     variant="contained"
                     color="secondary"
+                    vibrationPattern={50}
                     sx={{
                       height: "100%",
                       display: "flex",
@@ -1166,10 +1136,6 @@ function FrequentDartButtons({
                         handleFavoriteDartClick(notation);
                       }
                     }}
-                    // Only use mouse events on non-mobile devices
-                    onMouseDown={!isMobile ? undefined : undefined}
-                    onMouseUp={!isMobile ? undefined : undefined}
-                    onMouseLeave={!isMobile ? undefined : undefined}
                   >
                     <Typography
                       variant="caption"
@@ -1188,7 +1154,7 @@ function FrequentDartButtons({
                         {hitCount}
                       </Typography>
                     )}
-                  </Button>
+                  </VibrationButton>
                 </Grid>
               );
             })}

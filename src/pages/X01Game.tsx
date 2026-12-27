@@ -51,6 +51,7 @@ import { useGameSessionRoute } from "../hooks/useGameSessionRoute";
 import { GAME_PATHS } from "../utils/gameSession";
 import LeaveGameDialog from "../components/leave-game-dialog/leave-game-dialog";
 import { legsNeededToWin } from "../utils/legs";
+import { fastTap } from "../utils/fastTap";
 
 type InputMode = "numeric" | "board" | "voice";
 
@@ -612,7 +613,7 @@ const X01Game: React.FC = () => {
           </IconButton>
           <IconButton
             size="small"
-            onClick={handleUndo}
+            {...fastTap<HTMLButtonElement>(handleUndo)}
             disabled={countdown !== null && countdown > 0}
             aria-label="undo"
           >
@@ -939,7 +940,7 @@ const X01Game: React.FC = () => {
 
           <IconButton 
             size="small" 
-            onClick={handleUndo} 
+            {...fastTap<HTMLButtonElement>(handleUndo)}
             sx={{ ml: 0.5 }}
             disabled={countdown !== null && countdown > 0}
           >

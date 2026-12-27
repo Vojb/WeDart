@@ -5,49 +5,13 @@ import { MotionConfig } from "framer-motion";
 import { useStore } from "../store/useStore";
 import { createAppTheme } from "./theme";
 
-// Update the vibrateDevice function to use sticky activation
+/** Fire a haptic pulse if the user has vibration enabled and the device supports it. */
 export const vibrateDevice = (pattern: number | number[]): boolean => {
-  console.log("[Vibration] Requested pattern:", pattern);
-
-  // Get store state directly using Zustand's getState() method
-  // This is the proper way to access store state outside React components
-  const state = useStore.getState();
-  const vibrationEnabled = state.vibrationEnabled !== false; // Default to true if can't access state
-  const hasActivation = state.hasUserActivation === true;
-
-  console.log("[Vibration] Vibration enabled:", vibrationEnabled);
-  console.log("[Vibration] Has user activation:", hasActivation);
-
-  // Skip if vibration is disabled in settings
-  if (!vibrationEnabled) {
-    console.log("[Vibration] Vibration disabled in settings");
-    return false;
-  }
-
-  // Check if the device supports vibration
-  if (typeof navigator.vibrate !== "function") {
-    console.log(
-      "[Vibration] Vibration API not supported in this browser/device"
-    );
-    return false;
-  }
-
-  // Chrome on Android requires the pattern to be an array
-  const vibrationPattern = Array.isArray(pattern) ? pattern : [pattern];
-
+  if (useStore.getState().vibrationEnabled === false) return false;
+  if (typeof navigator.vibrate !== "function") return false;
   try {
-    const result = navigator.vibrate(vibrationPattern);
-    console.log("[Vibration] Vibration call result:", result);
-
-    // Try a slightly delayed follow-up vibration (helps on some Android devices)
-    setTimeout(() => {
-      navigator.vibrate(0); // Stop any current vibration
-      navigator.vibrate(vibrationPattern); // Try again
-    }, 5);
-
-    return result;
-  } catch (error) {
-    console.error("[Vibration] Error when trying to vibrate:", error);
+    return navigator.vibrate(pattern);
+  } catch {
     return false;
   }
 };

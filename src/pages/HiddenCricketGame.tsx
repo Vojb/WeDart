@@ -47,6 +47,7 @@ import { GAME_PATHS } from "../utils/gameSession";
 import { useHistoryStore } from "../store/useHistoryStore";
 import { toCricketCompletedGame } from "../utils/cricketHistory";
 import LeaveGameDialog from "../components/leave-game-dialog/leave-game-dialog";
+import { fastTap } from "../utils/fastTap";
 
 const HiddenCricketGame: React.FC = () => {
   const navigate = useNavigate();
@@ -1183,7 +1184,7 @@ const HiddenCricketGame: React.FC = () => {
             variant="outlined"
             color="info"
             size="large"
-            onClick={handleUndo}
+            {...fastTap<HTMLButtonElement>(handleUndo)}
             sx={{
               flex: "0 0 auto",
               width: { xs: 88, sm: 104 },

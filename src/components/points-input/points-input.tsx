@@ -30,13 +30,11 @@ const PointsInput: React.FC<PointsInputProps> = ({
   }, [roundType]);
 
   const handleNumericInput = (num: string) => {
-    if (currentInput.length < 3) {
-      setCurrentInput(currentInput + num);
-    }
+    setCurrentInput((prev) => (prev.length < 3 ? prev + num : prev));
   };
 
   const handleBackspace = () => {
-    setCurrentInput(currentInput.slice(0, -1));
+    setCurrentInput((prev) => prev.slice(0, -1));
   };
 
   const handleSubmit = () => {

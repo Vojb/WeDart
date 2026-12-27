@@ -29,6 +29,7 @@ import CricketMultiPlayerColumns from "../components/cricket-multi-player-column
 import { useStore } from "../store/useStore";
 import VibrationButton from "../components/VibrationButton";
 import { vibrateDevice } from "../theme/ThemeProvider";
+import { fastTap } from "../utils/fastTap";
 import CricketShiftedScoreboard from "../components/cricket-shifted-scoreboard/cricket-shifted-scoreboard";
 import CricketAutoAdvanceNextButton from "../components/cricket-auto-advance-next-button/cricket-auto-advance-next-button";
 import CricketBackgroundLogo from "../components/cricket-background-logo/cricket-background-logo";
@@ -525,7 +526,9 @@ const CricketGame: React.FC = () => {
               }
             : {},
         }}
-        onClick={() => isClickable && handleHit(number, player.id)}
+        {...fastTap(() => {
+          if (isClickable) handleHit(number, player.id);
+        })}
       >
         {target && (
           <Box
@@ -574,7 +577,9 @@ const CricketGame: React.FC = () => {
               }
             : {},
         }}
-        onClick={() => canClick && handleHit(number)}
+        {...fastTap(() => {
+          if (canClick) handleHit(number);
+        })}
       >
         <Typography
           variant="h5"
@@ -958,9 +963,9 @@ const CricketGame: React.FC = () => {
                                         }
                                       : {},
                                   }}
-                                  onClick={() =>
-                                    isClickable && handleHit(number, player.id)
-                                  }
+                                  {...fastTap(() => {
+          if (isClickable) handleHit(number, player.id);
+        })}
                                 >
                                   {target && (
                                     <Box
@@ -1004,7 +1009,9 @@ const CricketGame: React.FC = () => {
                                   }
                                 : {},
                             }}
-                            onClick={() => canClick && handleHit(number)}
+                            {...fastTap(() => {
+          if (canClick) handleHit(number);
+        })}
                           >
                             <Typography
                               variant="h5"
@@ -1063,9 +1070,9 @@ const CricketGame: React.FC = () => {
                                         }
                                       : {},
                                   }}
-                                  onClick={() =>
-                                    isClickable && handleHit(number, player.id)
-                                  }
+                                  {...fastTap(() => {
+          if (isClickable) handleHit(number, player.id);
+        })}
                                 >
                                   {target && (
                                     <Box
@@ -1269,7 +1276,7 @@ const CricketGame: React.FC = () => {
             variant="outlined"
             color="info"
             size="large"
-            onClick={handleUndo}
+            {...fastTap<HTMLButtonElement>(handleUndo)}
             sx={{
               flex: "0 0 auto",
               width: { xs: 88, sm: 104 },

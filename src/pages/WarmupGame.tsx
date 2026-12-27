@@ -29,6 +29,7 @@ import WarmupInput from "../components/warmup-input/warmup-input";
 import { useGameSessionRoute } from "../hooks/useGameSessionRoute";
 import { GAME_PATHS } from "../utils/gameSession";
 import LeaveGameDialog from "../components/leave-game-dialog/leave-game-dialog";
+import { fastTap } from "../utils/fastTap";
 
 const WarmupGame: React.FC = () => {
   const navigate = useNavigate();
@@ -362,7 +363,7 @@ const WarmupGame: React.FC = () => {
           }}
         >
           <IconButton
-            onClick={undoLastScore}
+            {...fastTap<HTMLButtonElement>(undoLastScore)}
             disabled={!currentGame?.lastScore || currentGame.isGameFinished}
             color="info"
           >

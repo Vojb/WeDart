@@ -14,6 +14,33 @@
   -moz-osx-font-smoothing: grayscale;
 }
 
+/*
+ * Touch reliability: without `manipulation`, two quick taps on the same spot
+ * (e.g. 20, 20) are treated as a double-tap-zoom gesture and the second tap is
+ * swallowed. touch-action is not inherited and is intersected only up to the
+ * nearest scroll container, so it has to be on every element.
+ */
+*,
+*::before,
+*::after {
+  touch-action: manipulation;
+}
+
+html,
+body {
+  /* No pull-to-refresh / rubber-banding stealing a downward-drifting tap mid-game. */
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button,
+[role="button"] {
+  /* No iOS long-press callout on a held button. */
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
 a {
   font-weight: 500;
   color: #646cff;

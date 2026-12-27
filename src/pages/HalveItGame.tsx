@@ -35,6 +35,7 @@ import { useGameSessionRoute } from "../hooks/useGameSessionRoute";
 import { GAME_PATHS } from "../utils/gameSession";
 import LeaveGameDialog from "../components/leave-game-dialog/leave-game-dialog";
 import { fitScoreFontSize } from "../utils/fitScoreFontSize";
+import { fastTap } from "../utils/fastTap";
 
 /** Even grid columns for 3+ players so leftover boxes never stretch unevenly. */
 const getPlayerGridColumns = (playerCount: number): number => {
@@ -971,7 +972,7 @@ const HalveItGame: React.FC = () => {
           <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 2 }}>
             <Box sx={{ display: "flex", gap: 1 }}>
               <IconButton 
-                onClick={handleUndo} 
+                {...fastTap<HTMLButtonElement>(handleUndo)}
                 color="info" 
                 size="small"
                 disabled={!currentGame?.lastScore || isCountdownActive}

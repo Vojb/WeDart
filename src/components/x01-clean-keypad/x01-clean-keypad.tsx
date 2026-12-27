@@ -16,7 +16,7 @@ interface X01CleanKeypadProps {
   playerScores: [number, number];
   currentPlayerIndex: number;
   inputValue: string;
-  onInputChange: (value: string) => void;
+  onInputChange: React.Dispatch<React.SetStateAction<string>>;
   onSubmit: () => void;
   disabled?: boolean;
 }
@@ -31,10 +31,10 @@ const X01CleanKeypad: React.FC<X01CleanKeypadProps> = ({
   disabled = false,
 }) => {
   const handleNum = (n: string) => {
-    if (inputValue.length < 3) onInputChange(inputValue + n);
+    onInputChange((prev) => (prev.length < 3 ? prev + n : prev));
   };
 
-  const handleBackspace = () => onInputChange(inputValue.slice(0, -1));
+  const handleBackspace = () => onInputChange((prev) => prev.slice(0, -1));
 
   const handleEnter = () => {
     const score = parseInt(inputValue, 10) || 0;
