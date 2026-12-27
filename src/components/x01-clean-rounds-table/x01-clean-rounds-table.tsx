@@ -175,7 +175,8 @@ const X01CleanRoundsTable: React.FC<X01CleanRoundsTableProps> = ({
         }}
       >
         <Box component="span" sx={numberSx}>
-          {toGo(player.scores, roundIndex + 1)}
+          {/* Stays empty until this round has been scored */}
+          {player.scores[roundIndex] ? toGo(player.scores, roundIndex + 1) : ""}
         </Box>
       </Box>
     );

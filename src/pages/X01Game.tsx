@@ -626,7 +626,13 @@ const X01Game: React.FC = () => {
             currentPlayerScore={getCurrentPlayer()?.score}
             isDoubleOut={currentGame.isDoubleOut}
             onScore={handleScore}
-            onReplaceScore={replaceScore}
+            onReplaceScore={(playerIndex, roundIndex, newScore) => {
+              // The clean view's players are sorted by position; the store
+              // indexes its own array, so translate through the player id.
+              const id = sortedPlayersForClean[playerIndex]?.id;
+              const storeIndex = currentGame.players.findIndex((p) => p.id === id);
+              if (storeIndex >= 0) replaceScore(storeIndex, roundIndex, newScore);
+            }}
             scoreInputDisabled={countdown !== null && countdown > 0}
           />
         </Box>

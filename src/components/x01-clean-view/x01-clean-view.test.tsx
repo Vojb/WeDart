@@ -101,4 +101,60 @@ describe("X01CleanView remain entry", () => {
     fireEvent.click(screen.getByRole("button", { name: "2" }));
     expect(onScore).toHaveBeenCalledWith(100, 2, 2);
   });
+
+  it("leaves Remain empty until the round is scored", () => {
+    setup();
+    expect(screen.getByRole("button", { name: "Anna round 1 remaining" })).toHaveTextContent("441");
+    expect(screen.getByRole("button", { name: "Bo round 1 remaining" })).toHaveTextContent(/^$/);
+  });
+});
+
+const pressEnter = () =>
+  fireEvent.click(screen.getByTestId("CheckCircleIcon").closest("button")!);
+
+describe("X01CleanView editing an old score", () => {
+  it("tap an old score, type, ✓ replaces it", () => {
+    const { onScore, onReplaceScore } = setup();
+    fireEvent.click(screen.getByRole("button", { name: "Anna round 1 score" }));
+    expect(screen.getByRole("status")).toHaveTextContent("Editing Anna · round 1");
+    type("100");
+    pressEnter();
+    expect(onReplaceScore).toHaveBeenCalledWith(0, 0, 100);
+    expect(onScore).not.toHaveBeenCalled();
+    // Back to the live turn afterwards
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+
+  it("cancel (or tapping the cell again) leaves the score alone", () => {
+    const { onReplaceScore } = setup();
+    const cell = screen.getByRole("button", { name: "Anna round 1 score" });
+    fireEvent.click(cell);
+    type("9");
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    fireEvent.click(cell);
+    fireEvent.click(cell);
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(onReplaceScore).not.toHaveBeenCalled();
+  });
+
+  it("ignores taps on cells that have no score yet", () => {
+    const onScore = vi.fn();
+    // Round 2: Anna's turn; Bo's round 2 is still empty.
+    render(
+      <X01CleanView
+        players={[player(1, "Anna", [60]), player(2, "Bo", [45])]}
+        currentPlayerIndex={0}
+        currentPlayerScore={441}
+        isDoubleOut
+        onScore={onScore}
+        onReplaceScore={vi.fn()}
+      />
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Bo round 2 score" }));
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    type("60");
+    pressEnter();
+    expect(onScore).toHaveBeenCalledWith(60, 3, 1);
+  });
 });

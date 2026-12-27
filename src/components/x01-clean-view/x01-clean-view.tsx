@@ -411,6 +411,36 @@ const X01CleanView: React.FC<X01CleanViewProps> = ({
     commitScore(selectedCell, parseInt(inputValue, 10) || 0);
   };
 
+  const isLiveCell = (cell: SelectedCell) =>
+    cell.roundIndex === currentRound && cell.playerIndex === currentPlayerIndex;
+  const isEditing = !isLiveCell(selectedCell);
+
+  const cancelEdit = () => {
+    setInputValue("");
+    setSelectedCell(defaultSelected);
+  };
+
+  /**
+   * Tap on a score: an old score is picked for editing (tap it again to cancel),
+   * the live turn goes back to normal entry. Empty future cells are ignored.
+   */
+  const handleSelectCell = (cell: SelectedCell) => {
+    if (isLiveCell(cell)) {
+      if (isEditing) cancelEdit();
+      return;
+    }
+    if (cell.roundIndex >= players[cell.playerIndex].scores.length) return;
+    if (
+      cell.roundIndex === selectedCell.roundIndex &&
+      cell.playerIndex === selectedCell.playerIndex
+    ) {
+      cancelEdit();
+      return;
+    }
+    setInputValue("");
+    setSelectedCell(cell);
+  };
+
   /**
    * Typed a number, then tapped a Remain cell: the number is what is left after
    * that round, so the round's score is (remaining before − typed), 0–180.
@@ -418,7 +448,7 @@ const X01CleanView: React.FC<X01CleanViewProps> = ({
    */
   const handleRemainTap = (cell: SelectedCell) => {
     if (inputValue === "") {
-      setSelectedCell(cell);
+      handleSelectCell(cell);
       return;
     }
     // Only rounds that exist can be set: the live turn or an already-scored round.
@@ -429,6 +459,8 @@ const X01CleanView: React.FC<X01CleanViewProps> = ({
     const score = remainBefore(cell.playerIndex, cell.roundIndex) - remaining;
     if (!(isLiveTurn || isScored) || score < 0 || score > 180) {
       vibrateDevice([40, 60, 40]);
+      // Clear so the corrected number can be typed straight away.
+      setInputValue("");
       setRemainError(cell);
       if (remainErrorTimer.current) window.clearTimeout(remainErrorTimer.current);
       remainErrorTimer.current = window.setTimeout(() => setRemainError(null), 700);
@@ -458,17 +490,57 @@ const X01CleanView: React.FC<X01CleanViewProps> = ({
       }}
     >
       <Box
-        sx={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column" }}
+        sx={{
+          flex: 1,
+          minHeight: 0,
+          display: "flex",
+          flexDirection: "column",
+          position: "relative",
+        }}
       >
         <X01CleanRoundsTable
           players={players}
           selectedCell={selectedCell}
-          onSelectCell={setSelectedCell}
+          onSelectCell={handleSelectCell}
           onRemainTap={handleRemainTap}
           remainError={remainError}
           inputValue={inputValue}
           currentPlayerIndex={currentPlayerIndex}
         />
+        {isEditing && (
+          <Box
+            role="status"
+            sx={{
+              position: "absolute",
+              left: 8,
+              right: 8,
+              bottom: 8,
+              zIndex: 2,
+              display: "flex",
+              alignItems: "center",
+              gap: 1,
+              pl: 1.5,
+              pr: 0.5,
+              py: 0.5,
+              borderRadius: 2,
+              bgcolor: "background.paper",
+              border: 2,
+              borderColor: selectedCell.playerIndex === 0 ? "primary.main" : "secondary.main",
+              boxShadow: 6,
+            }}
+          >
+            <Typography variant="body2" sx={{ flex: 1, minWidth: 0 }} noWrap>
+              <Box component="span" sx={{ fontWeight: 700 }}>
+                Editing {players[selectedCell.playerIndex].name} · round{" "}
+                {selectedCell.roundIndex + 1}
+              </Box>
+              {" "}— type the new score, ✓ to save
+            </Typography>
+            <Button size="small" onClick={cancelEdit}>
+              Cancel
+            </Button>
+          </Box>
+        )}
       </Box>
       <Box
         sx={{
