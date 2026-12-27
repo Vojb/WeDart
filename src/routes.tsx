@@ -10,6 +10,7 @@ import History from "./pages/History";
 import OngoingGames from "./pages/OngoingGames";
 import Highscore from "./pages/Highscore";
 import Players from "./pages/Players";
+import PlayerStats from "./pages/PlayerStats";
 import Cricket from "./pages/Cricket";
 import CricketGame from "./pages/CricketGame";
 import HiddenCricket from "./pages/HiddenCricket";
@@ -86,6 +87,10 @@ export const router = createHashRouter([
       {
         path: "players",
         element: <Players />,
+      },
+      {
+        path: "players/:playerId",
+        element: <PlayerStats />,
       },
       {
         path: "settings",

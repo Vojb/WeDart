@@ -86,7 +86,8 @@ const X01NewGame: React.FC = () => {
   const [isCustom, setIsCustom] = useState(false);
   const [showExitDialog, setShowExitDialog] = useState(false);
   const [numberOfLegs, setNumberOfLegs] = useState(gameSettings.defaultLegs);
-  const [cleanMode, setCleanMode] = useState(false);
+  // With exactly two players the clean 2-player view is the default.
+  const [cleanMode, setCleanMode] = useState(true);
 
   // Update X01Store with players from main store
   useEffect(() => {

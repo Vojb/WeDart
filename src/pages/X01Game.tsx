@@ -52,6 +52,7 @@ import { GAME_PATHS } from "../utils/gameSession";
 import LeaveGameDialog from "../components/leave-game-dialog/leave-game-dialog";
 import { legsNeededToWin } from "../utils/legs";
 import { fastTap } from "../utils/fastTap";
+import { toX01CompletedGame } from "../utils/x01History";
 
 type InputMode = "numeric" | "board" | "voice";
 
@@ -215,58 +216,10 @@ const X01Game: React.FC = () => {
     setPreviewData(null);
   }, [currentGame?.currentPlayerIndex, currentGame?.isGameFinished]);
 
-  // Save the completed game to history
+  // Save the completed game to history (stats summed over every leg)
   const saveGameToHistory = () => {
     if (!currentGame || !currentGame.isGameFinished) return;
-
-    // Find the winner (player with score of exactly 0)
-    const winner = currentGame.players.find((p) => p.score === 0);
-
-    // Calculate game duration in seconds
-    const gameDuration = Math.floor(
-      (Date.now() - currentGame.startedAt) / 1000
-    );
-
-    // Create the X01CompletedGame object
-    const completedGame = {
-      id: currentGame.id,
-      gameType: currentGame.gameType,
-      timestamp: Date.now(),
-      isDoubleOut: currentGame.isDoubleOut,
-      isDoubleIn: currentGame.isDoubleIn,
-      duration: gameDuration,
-      winnerId: winner ? winner.id : null,
-      players: currentGame.players.map((player) => {
-        const initialScore = player.initialScore;
-        const pointsScored = initialScore - player.score;
-
-        return {
-          id: player.id,
-          name: player.name,
-          initialScore: player.initialScore,
-          finalScore: player.score,
-          dartsThrown: player.dartsThrown,
-          rounds100Plus: player.rounds100Plus,
-          rounds140Plus: player.rounds140Plus,
-          rounds180: player.rounds180,
-          checkoutSuccess: player.checkoutSuccess,
-          checkoutAttempts: player.checkoutAttempts,
-          avgPerDart:
-            player.dartsThrown > 0 ? pointsScored / player.dartsThrown : 0,
-          avgPerRound:
-            player.dartsThrown > 0
-              ? pointsScored / Math.ceil(player.dartsThrown / 3)
-              : 0,
-          scores: player.scores.map((score) => ({
-            score: score.score,
-            darts: score.darts,
-          })),
-        };
-      }),
-    };
-
-    // Add the completed game to history
-    addCompletedGame(completedGame);
+    addCompletedGame(toX01CompletedGame(currentGame));
   };
 
   // Use useBlocker to handle navigation attempts

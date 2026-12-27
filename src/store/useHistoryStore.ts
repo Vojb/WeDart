@@ -34,6 +34,8 @@ export interface X01CompletedGame extends BaseCompletedGame {
   gameType: X01GameType;
   isDoubleOut: boolean;
   isDoubleIn: boolean;
+  /** Best-of legs setting (absent in games saved before it was recorded). */
+  totalLegs?: number;
   players: X01CompletedGamePlayer[];
 }
 
@@ -50,6 +52,14 @@ export interface X01CompletedGamePlayer extends BaseCompletedGamePlayer {
     score: number;
     darts: number;
   }[];
+  // Match-wide stats over every leg. Absent in games saved before they were
+  // recorded; read them through utils/playerStats, which falls back.
+  pointsScored?: number;
+  legsWon?: number;
+  highestVisit?: number;
+  highestCheckout?: number;
+  /** Fewest darts in a leg this player won. */
+  bestLegDarts?: number;
 }
 
 // Cricket specific game properties

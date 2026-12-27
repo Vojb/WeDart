@@ -35,7 +35,8 @@ import {
   CallSplit,
   FitnessCenter,
 } from "@mui/icons-material";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import {
   useHistoryStore,
   CompletedGame,
@@ -61,6 +62,18 @@ const History: React.FC = () => {
   const [gameTypeFilter, setGameTypeFilter] = useState<HistoryCategory | "all">(
     "all"
   );
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  // Deep link from a player's profile: /history?game=<id> opens that match.
+  useEffect(() => {
+    const gameId = searchParams.get("game");
+    if (!gameId) return;
+    if (completedGames.some((g) => g.id === gameId)) {
+      setSelectedGame(gameId);
+      setGameDetailsOpen(true);
+    }
+    setSearchParams({}, { replace: true });
+  }, [searchParams, setSearchParams, completedGames]);
 
   const filteredGames =
     gameTypeFilter === "all"

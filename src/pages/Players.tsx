@@ -1,10 +1,12 @@
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   Box,
   Paper,
   Typography,
   List,
   ListItem,
+  ListItemButton,
   ListItemText,
   IconButton,
   TextField,
@@ -14,11 +16,31 @@ import {
   DialogActions,
 } from "@mui/material";
 import { Delete, Edit, Add } from "@mui/icons-material";
+import { useHistoryStore } from "../store/useHistoryStore";
+import { computePlayerStats } from "../utils/playerStats";
 import { useStore } from "../store/useStore";
 import VibrationButton from "../components/VibrationButton";
 
 const Players: React.FC = () => {
   const { players, addPlayer, editPlayer, removePlayer } = useStore();
+  const navigate = useNavigate();
+  const completedGames = useHistoryStore((state) => state.completedGames);
+  const summaries = useMemo(() => {
+    const byId: Record<number, string> = {};
+    for (const player of players) {
+      const stats = computePlayerStats(player.id, completedGames);
+      byId[player.id] = stats.totalMatches
+        ? [
+            `${stats.totalMatches} match${stats.totalMatches === 1 ? "" : "es"}`,
+            `${stats.wins} win${stats.wins === 1 ? "" : "s"}`,
+            stats.x01 ? `X01 avg ${stats.x01.threeDartAvg.toFixed(1)}` : null,
+          ]
+            .filter(Boolean)
+            .join(" · ")
+        : "No matches yet";
+    }
+    return byId;
+  }, [players, completedGames]);
   const [newPlayerName, setNewPlayerName] = useState("");
   const [editingPlayer, setEditingPlayer] = useState<{
     id: number;
@@ -70,6 +92,7 @@ const Players: React.FC = () => {
           {players.map((player) => (
             <ListItem
               key={player.id}
+              disablePadding
               secondaryAction={
                 <Box>
                   <IconButton
@@ -91,10 +114,15 @@ const Players: React.FC = () => {
                 </Box>
               }
             >
-              <ListItemText
-                primary={player.name}
-                secondary={`Games: ${player.games} | Average: ${player.average}`}
-              />
+              <ListItemButton
+                onClick={() => navigate(`/players/${player.id}`)}
+                sx={{ pr: 12 }}
+              >
+                <ListItemText
+                  primary={player.name}
+                  secondary={summaries[player.id]}
+                />
+              </ListItemButton>
             </ListItem>
           ))}
         </List>
