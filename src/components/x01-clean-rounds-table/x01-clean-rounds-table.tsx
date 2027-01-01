@@ -48,13 +48,19 @@ const X01CleanRoundsTable: React.FC<X01CleanRoundsTableProps> = ({
     initialScore -
     scores.slice(0, afterRound).reduce((acc, s) => acc + s.score, 0);
 
-  /** Total darts thrown in the leg through this round (both players). */
+  /**
+   * Darts one player has thrown through this round (3, 6, 9 …), not both
+   * players added together. In the round someone checks out it is the
+   * finisher's count, so a 2-dart finish shows e.g. 14, not 15.
+   */
   const dartsThroughRound = (roundIndex: number) => {
-    let n = 0;
-    for (let r = 0; r <= roundIndex; r++) {
-      n += p1.scores[r]?.darts ?? 0;
-      n += p2.scores[r]?.darts ?? 0;
-    }
+    if (!p1.scores[roundIndex] && !p2.scores[roundIndex]) return "–";
+    const dartsOf = (p: GamePlayer) =>
+      p.scores.slice(0, roundIndex + 1).reduce((n, s) => n + (s.darts ?? 0), 0);
+    const finisher = [p1, p2].find(
+      (p) => p.scores[roundIndex] && toGo(p.scores, roundIndex + 1) === 0
+    );
+    const n = finisher ? dartsOf(finisher) : Math.max(dartsOf(p1), dartsOf(p2));
     return n > 0 ? n : "–";
   };
 

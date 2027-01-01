@@ -152,15 +152,11 @@ const X01Game: React.FC = () => {
   useEffect(() => {
     if (!currentGame) {
       navigate("/x01");
-    } else if (currentGame.isGameFinished && !dialogOpen) {
-      // Open dialog when game is finished
-      setDialogOpen(true);
-
-      // Save the completed game to history if not already saved
-      if (!gameSavedToHistoryRef.current) {
-        saveGameToHistory();
-        gameSavedToHistoryRef.current = true;
-      }
+    } else if (currentGame.isGameFinished) {
+      // Save first, whether or not the dialog is already open: the score
+      // handlers open it in the same update, which used to skip this save.
+      if (!gameSavedToHistoryRef.current) saveGameToHistory();
+      if (!dialogOpen) setDialogOpen(true);
     }
   }, [currentGame, navigate, dialogOpen]);
 
@@ -217,9 +213,14 @@ const X01Game: React.FC = () => {
   }, [currentGame?.currentPlayerIndex, currentGame?.isGameFinished]);
 
   // Save the completed game to history (stats summed over every leg)
+  // Reads the store directly: callers run right after recordScore, when the
+  // `currentGame` of this render is still the state before the winning visit.
+  // Saving twice is harmless (same id replaces the entry).
   const saveGameToHistory = () => {
-    if (!currentGame || !currentGame.isGameFinished) return;
-    addCompletedGame(toX01CompletedGame(currentGame));
+    const game = useX01Store.getState().currentGame;
+    if (!game || !game.isGameFinished) return;
+    addCompletedGame(toX01CompletedGame(game));
+    gameSavedToHistoryRef.current = true;
   };
 
   // Use useBlocker to handle navigation attempts
